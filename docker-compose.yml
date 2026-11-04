@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL (İlişkisel Veritabanı)
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: pediatric_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: pediatric_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # 2. Neo4j (Bilgi Grafı Veritabanı)
+  neo4j_db:
+    image: neo4j:5-community
+    container_name: pediatric_neo4j
+    restart: always
+    environment:
+      NEO4J_AUTH: neo4j/neo4jpassword
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - "7474:7474" # Tarayıcı Web Arayüzü (http://localhost:7474)
+      - "7687:7687" # Bolt Protokolü (FastAPI bağlantısı)
+    volumes:
+      - neo4j_data:/data
+
+volumes:
+  postgres_data:
+  neo4j_data:
