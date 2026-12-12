@@ -15,6 +15,16 @@ class Neo4jClient:
     async def close(self):
         if self._driver:
             await self._driver.close()
+            self._driver = None
+
+    async def verify_connectivity(self) -> bool:
+        try:
+            if not self._driver:
+                await self.connect()
+            await self._driver.verify_connectivity()
+            return True
+        except Exception:
+            return False
 
     async def execute_query(self, query: str, parameters: dict = None):
         if not self._driver:

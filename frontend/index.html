@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pediatrik AI CDSS — Klinik Karar Destek &amp; Ebeveyn Portalı</title>
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            clinical: {
+              bg: '#0B0F17',
+              card: '#111827',
+              elevated: '#1F2937',
+              border: '#263244',
+              sky: '#38BDF8',
+              danger: '#EF4444',
+              warn: '#F59E0B',
+              safe: '#10B981',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #0B0F17;
+      color: #F3F4F6;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0F17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263244;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38BDF8;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0B0F17] text-slate-100 antialiased selection:bg-sky-500/30">
+
+  <!-- Global Loader Overlay -->
+  <div id="globalLoader" class="hidden fixed inset-0 z-[100] bg-[#0B0F17]/75 backdrop-blur-sm flex items-center justify-center">
+    <div class="bg-[#111827] border border-[#263244] rounded-xl px-6 py-4 flex items-center gap-3 shadow-2xl">
+      <div class="w-5 h-5 border-2 border-[#38BDF8] border-t-transparent rounded-full animate-spin"></div>
+      <span id="globalLoaderText" class="text-sm font-medium text-slate-200">İşleniyor...</span>
+    </div>
+  </div>
+
+  <!-- Toast Bildirim Alanı -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[110] flex flex-col gap-2 max-w-md w-full pointer-events-none"></div>
+
+  <!-- ======================================================================= -->
+  <!-- BÖLÜM 1: ROL TABANLI GİRİŞ EKRANI (KLİNİK ERİŞİM KAPISI — RBAC AUTH)    -->
+  <!-- ======================================================================= -->
+  <section id="authView" class="min-h-screen flex items-center justify-center p-4 md:p-8">
+    <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+      <!-- Sol Bilgi & Vizyon Kartı -->
+      <div class="lg:col-span-5 bg-[#111827] border border-[#263244] rounded-2xl p-7 flex flex-col justify-between">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-[#38BDF8] text-xs font-semibold mb-5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            Hibrit Neuro-Symbolic CDSS
+          </div>
+          <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-white leading-tight">
+            Pediatrik AI Klinik Karar Destek Asistanı
+          </h1>
+          <p class="mt-3 text-sm text-slate-400 leading-relaxed">
+            PEWS triyaj motoru, ChromaDB pediatrik kılavuz araması (RAG), Neo4j kilo/yaş bazlı ilaç dozaj ontolojisi ve çok modlu ses/görüntü/radyoloji analizini tek klinik kokpitte birleştirir.
+          </p>
+
+          <div class="mt-6 space-y-3 text-xs text-slate-300">
+            <div class="flex items-start gap-2.5 p-3 rounded-xl bg-[#1F2937]/60 border border-[#263244]">
+              <i data-lucide="stethoscope" class="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5"></i>
+              <div>
+                <p class="font-semibold text-white">Hekim Kokpiti</p>
+                <p class="text-slate-400 mt-0.5">Canlı PEWS, 3 slotlu multimodal analiz, halüsinasyonsuz kılavuz atıfları, SOAP epikriz ve reçete onayı.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5 p-3 rounded-xl bg-[#1F2937]/60 border border-[#263244]">
+              <i data-lucide="heart-handshake" class="w-4 h-4 text-[#10B981] shrink-0 mt-0.5"></i>
+              <div>
+                <p class="font-semibold text-white">Hasta / Ebeveyn Portalı</p>
+                <p class="text-slate-400 mt-0.5">Sadece kendi çocuğuna yetkili etkileşimli ilaç takvimi, ateş günlüğü, ön muayene medya paylaşımı ve hekime soru.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-[#263244] flex items-center justify-between text-xs text-slate-400">
+          <span id="authHealthBadge" class="inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            Sistem kontrol ediliyor...
+          </span>
+          <a href="/api/v1/docs" target="_blank" class="text-[#38BDF8] hover:underline inline-flex items-center gap-1">
+            Swagger API <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Sağ Giriş & Tek Tıkla Demo Kartı -->
+      <div class="lg:col-span-7 bg-[#111827] border border-[#263244] rounded-2xl p-7 flex flex-col justify-between">
+        <div>
+          <!-- Rol Sekmeleri -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0B0F17] border border-[#263244] mb-6">
+            <button id="tabAuthDoctor" type="button" onclick="switchAuthTab('doctor')"
+              class="py-2.5 px-4 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 bg-[#1F2937] text-[#38BDF8] border border-[#38BDF8]/40">
+              <i data-lucide="user-round-check" class="w-4 h-4"></i>
+              Hekim Girişi
+            </button>
+            <button id="tabAuthParent" type="button" onclick="switchAuthTab('parent')"
+              class="py-2.5 px-4 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200">
+              <i data-lucide="baby" class="w-4 h-4"></i>
+              Hasta / Ebeveyn Girişi
+            </button>
+          </div>
+
+          <!-- Hekim Giriş Formu -->
+          <form id="doctorLoginForm" onsubmit="handleDoctorLogin(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Kurumsal E-posta</label>
+              <input id="docEmail" type="email" required value="dr.ayse@pediatri.ai"
+                class="w-full px-3.5 py-2.5 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#38BDF8]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Şifre</label>
+              <input id="docPassword" type="password" required value="pediatri2026"
+                class="w-full px-3.5 py-2.5 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#38BDF8]" />
+            </div>
+            <button type="submit"
+              class="w-full py-2.5 px-4 rounded-lg bg-[#38BDF8] hover:bg-sky-400 text-[#0B0F17] font-semibold text-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              Hekim Kokpitine Giriş Yap
+            </button>
+          </form>
+
+          <!-- Ebeveyn Giriş Formu -->
+          <form id="parentLoginForm" onsubmit="handleParentLogin(event)" class="hidden space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Hasta Erişim Kodu (Örn: DENIZ-18)</label>
+              <input id="parentAccessCode" type="text" required placeholder="DENIZ-18" value="DENIZ-18"
+                class="w-full px-3.5 py-2.5 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono uppercase text-white focus:outline-none focus:border-[#10B981]" />
+              <p class="text-xs text-slate-400 mt-1.5">
+                Ebeveyn oturumu yalnızca bu erişim koduna bağlı çocuğun bakım planı ve evde takip verilerine erişebilir.
+              </p>
+            </div>
+            <button type="submit"
+              class="w-full py-2.5 px-4 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#0B0F17] font-semibold text-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="key-round" class="w-4 h-4"></i>
+              Hasta / Ebeveyn Portalına Giriş Yap
+            </button>
+          </form>
+        </div>
+
+        <!-- Tek Tıkla Hızlı Demo Giriş Kartları -->
+        <div class="mt-6 pt-5 border-t border-[#263244]">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tek Tıkla Hızlı Demo Girişi</span>
+            <button type="button" onclick="seedDemoAndReloadAuth()"
+              class="text-xs text-[#38BDF8] hover:underline inline-flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Örnek Vakaları Yükle (Seed)
+            </button>
+          </div>
+          <div id="demoAccountCards" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="text-xs text-slate-400 p-3 rounded-lg bg-[#0B0F17] border border-[#263244]">Demo hesaplar yükleniyor...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- BÖLÜM 2: GÖRÜNÜM 1 — HEKİM KOKPİTİ (FERAH 2-KOLONLU + SLIDE-OVER ÇEKMECE)-->
+  <!-- ======================================================================= -->
+  <div id="doctorView" class="hidden min-h-screen flex flex-col">
+
+    <!-- En Üst Navigasyon Barı -->
+    <header class="bg-[#111827] border-b border-[#263244] px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="togglePatientDrawer(true)"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-sm font-medium text-white transition">
+          <i data-lucide="users" class="w-4 h-4 text-[#38BDF8]"></i>
+          Hastalar &amp; Geçmiş
+          <span id="urgentPatientsBadge" class="hidden w-2 h-2 rounded-full bg-[#EF4444] animate-pulse"></span>
+        </button>
+
+        <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-[#263244]">
+          <span class="text-sm font-bold text-white tracking-tight">Pediatrik AI CDSS</span>
+          <span id="doctorHealthBadge" class="text-[11px] mono px-2 py-0.5 rounded-full bg-[#0B0F17] border border-[#263244] text-slate-300">
+            Kontrol ediliyor...
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="doctorProfileLabel" class="hidden md:inline-block text-xs text-slate-400 mr-1"></span>
+        <button type="button" onclick="openNewPatientModal()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-sky-400 text-[#0B0F17] text-xs font-semibold transition">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+          + Yeni Hasta
+        </button>
+        <a href="/api/v1/docs" target="_blank"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs font-medium text-slate-200 transition">
+          <i data-lucide="code-2" class="w-3.5 h-3.5 text-[#38BDF8]"></i>
+          Swagger API
+        </a>
+        <button type="button" onclick="logoutToAuth()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-red-500/20 hover:border-red-500/40 border border-[#263244] text-xs font-medium text-slate-200 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          Çıkış / Rol Değiştir
+        </button>
+      </div>
+    </header>
+
+    <!-- Sabit Hasta Güvenlik Şeridi (Sticky Safety Banner) -->
+    <div id="stickySafetyBanner" class="sticky top-0 z-30 bg-[#111827]/95 backdrop-blur border-b border-[#263244] px-4 lg:px-6 py-2.5">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-[#38BDF8]">
+              <i data-lucide="baby" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="sbName" class="text-sm font-bold text-white">Hasta Seçilmedi</span>
+                <span id="sbUrgentFlag" class="hidden px-2 py-0.5 rounded-full bg-red-500/20 border border-red-500/50 text-[#EF4444] text-[11px] font-bold animate-pulse">
+                  EVDE ACİL BİLDİRİM
+                </span>
+              </div>
+              <div id="sbDemographics" class="text-xs text-slate-400 mono">
+                Soldaki "Hastalar &amp; Geçmiş" çekmecesinden bir hasta seçin veya yeni hasta oluşturun.
+              </div>
+            </div>
+          </div>
+
+          <div id="sbAllergyBadge" class="hidden px-2.5 py-1 rounded-lg bg-[#EF4444]/15 border border-[#EF4444]/60 text-[#EF4444] text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+            <span id="sbAllergyText">ALERJİ: —</span>
+          </div>
+
+          <div id="sbChronicBadge" class="hidden px-2.5 py-1 rounded-lg bg-[#1F2937] border border-[#263244] text-slate-300 text-xs">
+            Kronik: <span id="sbChronicText">—</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="sbPewsPill" class="px-3 py-1 rounded-lg bg-[#1F2937] border border-[#263244] flex items-center gap-2 text-xs">
+            <span class="text-slate-400">Canlı PEWS:</span>
+            <span id="sbPewsScore" class="mono font-bold text-white">—</span>
+            <span id="sbPewsTrend" class="text-slate-400"></span>
+          </div>
+
+          <button type="button" onclick="startNewConsultationForSelected()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/50 text-[#10B981] text-xs font-semibold transition">
+            <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
+            + Yeni Muayene Başlat
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ana 2 Sütunlu Klinik Çalışma Alanı (%46 Muayene Girişi — %54 AI Karar Raporu) -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- SOL SÜTUN (%46 -> 5.5/12, Tailwind'de lg:col-span-5) -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- Aktif Konsültasyon & Demo Şablon Çubuğu -->
+        <div class="bg-[#111827] border border-[#263244] rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Aktif Konsültasyon</p>
+            <p id="activeConsultLabel" class="text-sm font-semibold text-white mono">Seçilmedi</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="applyDemoVitalsIfAvailable()"
+              class="px-2.5 py-1.5 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs text-[#38BDF8] font-medium transition">
+              Demo Vitalleri Doldur
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. Şikayet & Semptomlar -->
+        <div class="bg-[#111827] border border-[#263244] rounded-xl p-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-4 h-4 text-[#38BDF8]"></i>
+            <h2 class="text-sm font-bold text-white">1. Şikayet &amp; Semptomlar</h2>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Ana Şikayet (chief_complaint)</label>
+            <input id="inputChiefComplaint" type="text" placeholder="Örn: 3 gündür yüksek ateş, öksürük ve hızlı solunum"
+              class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#38BDF8]" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Klinik Muayene Notları (clinical_notes)</label>
+            <textarea id="inputClinicalNotes" rows="2" placeholder="Oskültasyon, orofarenks veya fizik muayene bulguları..."
+              class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#38BDF8]"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Hazır Semptom Etiketleri &amp; Serbest Ekleme</label>
+            <div id="presetSymptomsWrap" class="flex flex-wrap gap-1.5 mb-2.5"></div>
+            <div class="flex gap-2">
+              <input id="customSymptomInput" type="text" placeholder="Serbest semptom yazıp Enter'a basın..."
+                onkeydown="handleCustomSymptomKey(event)"
+                class="flex-1 px-3 py-1.5 rounded-lg bg-[#0B0F17] border border-[#263244] text-xs text-white focus:outline-none focus:border-[#38BDF8]" />
+              <button type="button" onclick="addCustomSymptomFromInput()"
+                class="px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs font-medium text-slate-200">
+                Ekle
+              </button>
+            </div>
+            <div id="selectedSymptomsWrap" class="flex flex-wrap gap-1.5 mt-2"></div>
+          </div>
+        </div>
+
+        <!-- 2. Vital Bulgular & Canlı PEWS -->
+        <div class="bg-[#111827] border border-[#263244] rounded-xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4 text-[#38BDF8]"></i>
+              <h2 class="text-sm font-bold text-white">2. Vital Bulgular &amp; Canlı PEWS</h2>
+            </div>
+            <span id="livePewsBadge" class="mono text-xs font-bold px-2.5 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40">
+              PEWS: 0 (Yeşil)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Nabız (bpm)</label>
+              <input id="vitalHr" type="number" value="120" min="30" max="260" oninput="recalcLivePews()"
+                class="w-full px-2.5 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white focus:outline-none focus:border-[#38BDF8]" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Solunum (/dk)</label>
+              <input id="vitalRr" type="number" value="30" min="8" max="120" oninput="recalcLivePews()"
+                class="w-full px-2.5 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white focus:outline-none focus:border-[#38BDF8]" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">SpO2 (%)</label>
+              <input id="vitalSpo2" type="number" value="98" min="50" max="100" oninput="recalcLivePews()"
+                class="w-full px-2.5 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white focus:outline-none focus:border-[#38BDF8]" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Kapiller Dolum (sn)</label>
+              <input id="vitalCrt" type="number" value="2" min="1" max="10" oninput="recalcLivePews()"
+                class="w-full px-2.5 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white focus:outline-none focus:border-[#38BDF8]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Solunum Eforu / Çekilme</label>
+              <select id="vitalEffort" onchange="recalcLivePews()"
+                class="w-full px-2.5 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#38BDF8]">
+                <option value="normal">Normal (Çekilme yok)</option>
+                <option value="mild">Hafif (mild)</option>
+                <option value="moderate">Orta (moderate)</option>
+                <option value="severe">Şiddetli (severe)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Bilinç / Davranış</label>
+              <select id="vitalBehavior" onchange="recalcLivePews()"
+                class="w-full px-2.5 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#38BDF8]">
+                <option value="normal">Normal / Oyun oynuyor (normal)</option>
+                <option value="irritable">Huzursuz / Ağlıyor (irritable)</option>
+                <option value="lethargic">Letarjik / Yanıtsız (lethargic)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between p-2.5 rounded-lg bg-[#0B0F17] border border-[#263244] cursor-pointer">
+            <span class="text-xs font-medium text-slate-300">Oksijen Desteği Gereksinimi (requires_oxygen)</span>
+            <input id="vitalO2" type="checkbox" onchange="recalcLivePews()" class="w-4 h-4 accent-[#38BDF8]" />
+          </label>
+
+          <!-- Renk Kodlu PEWS Özet Çubuğu -->
+          <div id="livePewsBar" class="p-3 rounded-lg bg-[#10B981]/10 border border-[#10B981]/40 text-xs text-[#10B981]">
+            <strong>Düşük Risk (Yeşil):</strong> Rutin klinik izlem ve poliklinik takibi yeterli.
+          </div>
+        </div>
+
+        <!-- 3. 3 Slotlu Çok Modlu Klinik Veri -->
+        <div class="bg-[#111827] border border-[#263244] rounded-xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="scan-line" class="w-4 h-4 text-[#38BDF8]"></i>
+              <h2 class="text-sm font-bold text-white">3. Çok Modlu Klinik Veri (3 Slot)</h2>
+            </div>
+            <button type="button" onclick="runMultimodalAnalysis()"
+              class="text-xs text-[#38BDF8] hover:underline inline-flex items-center gap-1">
+              <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+              Yüklü Dosyaları Analiz Et
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <!-- Slot 1: Ses -->
+            <div class="p-3 rounded-lg bg-[#0B0F17] border border-[#263244]">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="mic" class="w-4 h-4 text-[#38BDF8]"></i>
+                  <span class="text-xs font-semibold text-white">Slot 1 — Solunum / Öksürük Sesi (WAV/MP3)</span>
+                </div>
+                <label class="cursor-pointer px-2.5 py-1 rounded-md bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-[11px] text-sky-300 font-medium">
+                  Yükle &amp; Analiz Et
+                  <input type="file" accept=".wav,.mp3,audio/*" class="hidden" onchange="handleDoctorMediaUpload(event, 'audio')" />
+                </label>
+              </div>
+              <div id="slotAudioResult" class="mt-2 text-[11px] text-slate-400">Henüz ses kaydı analiz edilmedi.</div>
+            </div>
+
+            <!-- Slot 2: Klinik Fotoğraf -->
+            <div class="p-3 rounded-lg bg-[#0B0F17] border border-[#263244]">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="camera" class="w-4 h-4 text-[#F59E0B]"></i>
+                  <span class="text-xs font-semibold text-white">Slot 2 — Döküntü / Boğaz Fotoğrafı (JPEG/PNG)</span>
+                </div>
+                <label class="cursor-pointer px-2.5 py-1 rounded-md bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-[11px] text-amber-300 font-medium">
+                  Yükle &amp; Analiz Et
+                  <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleDoctorMediaUpload(event, 'clinical_photo')" />
+                </label>
+              </div>
+              <div id="slotPhotoResult" class="mt-2 text-[11px] text-slate-400">Henüz klinik fotoğraf analiz edilmedi.</div>
+            </div>
+
+            <!-- Slot 3: Radyoloji -->
+            <div class="p-3 rounded-lg bg-[#0B0F17] border border-[#263244]">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="bone" class="w-4 h-4 text-purple-400"></i>
+                  <span class="text-xs font-semibold text-white">Slot 3 — Radyoloji (Röntgen / MR)</span>
+                </div>
+                <label class="cursor-pointer px-2.5 py-1 rounded-md bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-[11px] text-purple-300 font-medium">
+                  Yükle &amp; Analiz Et
+                  <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleDoctorMediaUpload(event, 'radiology')" />
+                </label>
+              </div>
+              <div id="slotRadiologyResult" class="mt-2 text-[11px] text-slate-400">Henüz radyoloji görüntüsü analiz edilmedi.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ana Aksiyon Butonu -->
+        <button type="button" onclick="runCDSEvaluation()"
+          class="w-full py-3.5 px-5 rounded-xl bg-[#38BDF8] hover:bg-sky-400 text-[#0B0F17] font-bold text-sm shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+          Klinik Karar Desteği Oluştur
+        </button>
+      </div>
+
+      <!-- SAĞ SÜTUN (%54 -> lg:col-span-7) -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- Kırmızı Bayrak (Red Flag) Kartları + Reçete Onay Barı -->
+        <div class="bg-[#111827] border border-[#263244] rounded-xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-5 h-5 text-[#EF4444]"></i>
+              <h2 class="text-sm font-bold text-white">Hibrit AI Klinik Karar Raporu</h2>
+            </div>
+
+            <button id="btnApproveCarePlan" type="button" onclick="openApprovePlanModal()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#0B0F17] text-xs font-bold transition disabled:opacity-40" disabled>
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              Reçeteyi &amp; Bakım Planını Hasta Portalına Onayla
+            </button>
+          </div>
+
+          <div id="cdsRedFlagsContainer" class="space-y-2">
+            <div class="text-xs text-slate-400 p-3 rounded-lg bg-[#0B0F17] border border-[#263244]">
+              Sol panelden vital bulguları kontrol edip <strong>"Klinik Karar Desteği Oluştur"</strong> butonuna bastığınızda PEWS, ChromaDB kılavuzları ve Neo4j dozaj sentezi burada görüntülenecektir.
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Temiz Sekme -->
+        <div class="bg-[#111827] border border-[#263244] rounded-xl overflow-hidden">
+          <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-[#263244] bg-[#0B0F17]/60">
+            <button type="button" data-cds-tab="diff" onclick="switchCDSTab('diff')"
+              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-[#38BDF8] border-b-2 border-[#38BDF8] bg-[#111827]">
+              Karar &amp; Ayırıcı Tanı
+            </button>
+            <button type="button" data-cds-tab="dosage" onclick="switchCDSTab('dosage')"
+              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              İlaç &amp; Dozaj (Neo4j)
+            </button>
+            <button type="button" data-cds-tab="soap" onclick="switchCDSTab('soap')"
+              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              Kılavuzlar &amp; SOAP
+            </button>
+            <button type="button" data-cds-tab="parent" onclick="switchCDSTab('parent')"
+              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              Ebeveyn Takip &amp; Mesajlar
+            </button>
+          </div>
+
+          <div class="p-5">
+            <!-- Sekme 1: Karar & Ayırıcı Tanı -->
+            <div id="cdsTab-diff" class="space-y-4">
+              <p class="text-xs text-slate-400">Henüz karar raporu oluşturulmadı.</p>
+            </div>
+
+            <!-- Sekme 2: İlaç & Dozaj (Neo4j) -->
+            <div id="cdsTab-dosage" class="hidden space-y-4">
+              <p class="text-xs text-slate-400">Henüz dozaj hesabı oluşturulmadı.</p>
+            </div>
+
+            <!-- Sekme 3: Kılavuzlar & SOAP -->
+            <div id="cdsTab-soap" class="hidden space-y-4">
+              <p class="text-xs text-slate-400">Henüz kılavuz referansı ve SOAP notu oluşturulmadı.</p>
+            </div>
+
+            <!-- Sekme 4: Ebeveyn Takip & Mesajlar -->
+            <div id="cdsTab-parent" class="hidden space-y-4">
+              <p class="text-xs text-slate-400">Hasta seçildiğinde ebeveynin evde takip kayıtları ve soruları burada listelenir.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Slide-Over Hasta Listesi & PEWS Trend Çekmecesi -->
+    <div id="patientDrawerBackdrop" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" onclick="togglePatientDrawer(false)"></div>
+    <aside id="patientDrawer" class="hidden fixed top-0 left-0 z-50 h-full w-full max-w-md bg-[#111827] border-r border-[#263244] shadow-2xl flex flex-col">
+      <div class="p-4 border-b border-[#263244] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="users" class="w-4 h-4 text-[#38BDF8]"></i>
+          <h3 class="text-sm font-bold text-white">Hastalar &amp; Klinik Geçmiş</h3>
+        </div>
+        <button type="button" onclick="togglePatientDrawer(false)" class="p-1.5 rounded-lg hover:bg-[#1F2937] text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-4 border-b border-[#263244] flex items-center gap-2">
+        <button type="button" onclick="seedDemoFromDoctor()"
+          class="flex-1 py-2 px-3 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs font-medium text-[#38BDF8] transition flex items-center justify-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          3 Demo Vakayı Yükle
+        </button>
+        <button type="button" onclick="loadPatientsList()"
+          class="py-2 px-3 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs text-slate-300">
+          Yenile
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Kayıtlı Pediatrik Hastalar</p>
+          <div id="drawerPatientList" class="space-y-2"></div>
+        </div>
+
+        <div class="pt-4 border-t border-[#263244]">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Seçili Hasta — PEWS Trend &amp; Zaman Çizelgesi</p>
+          <div id="drawerTimelineContainer" class="space-y-2 text-xs text-slate-400">
+            Bir hasta seçtiğinizde geçmiş muayeneler ve PEWS trendi burada görünür.
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Yeni Hasta Modalı -->
+    <div id="newPatientModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-[#111827] border border-[#263244] rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-white">Yeni Pediatrik Hasta Kaydı</h3>
+          <button type="button" onclick="closeNewPatientModal()" class="text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <form onsubmit="handleCreatePatient(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Ad *</label>
+              <input id="npFirstName" type="text" required class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Soyad *</label>
+              <input id="npLastName" type="text" required class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Yaş (Ay) *</label>
+              <input id="npAgeMonths" type="number" required min="0" max="216" value="18" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Cinsiyet *</label>
+              <select id="npGender" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white">
+                <option value="Erkek">Erkek</option>
+                <option value="Kız">Kız</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Kilo (kg)</label>
+              <input id="npWeightKg" type="number" step="0.1" min="0.5" max="150" value="11.5" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Boy (cm)</label>
+              <input id="npHeightCm" type="number" step="0.5" min="30" max="220" value="82" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Bilinen Alerjiler</label>
+              <input id="npAllergies" type="text" placeholder="Örn: Penisilin veya Yok" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Kronik Durumlar</label>
+            <input id="npChronic" type="text" placeholder="Örn: Astım, Prematürite veya Yok" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white" />
+          </div>
+          <div class="pt-3 flex justify-end gap-2">
+            <button type="button" onclick="closeNewPatientModal()" class="px-4 py-2 rounded-lg bg-[#1F2937] text-xs font-medium text-slate-300">İptal</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-[#38BDF8] text-[#0B0F17] text-xs font-bold">Hastayı Kaydet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Reçete & Bakım Planı Onay Modalı -->
+    <div id="approvePlanModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-[#111827] border border-[#263244] rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-white">Bakım Planını Hasta Portalında Yayınla</h3>
+          <button type="button" onclick="closeApprovePlanModal()" class="text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 mb-3">
+          Son CDS karar raporundaki kilo bazlı güvenli dozajlar ve alerji uyarıları otomatik olarak ebeveyn diline çevrilecektir. Ebeveyne özel not ekleyebilirsiniz:
+        </p>
+        <textarea id="approveDoctorNotes" rows="3" placeholder="Örn: Bol sıvı desteği veriniz, 48 saat içinde ateş düşmezse kontrole geliniz."
+          class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white focus:outline-none focus:border-[#10B981]"></textarea>
+        <div class="mt-4 flex justify-end gap-2">
+          <button type="button" onclick="closeApprovePlanModal()" class="px-4 py-2 rounded-lg bg-[#1F2937] text-xs font-medium text-slate-300">İptal</button>
+          <button type="button" onclick="submitApproveCarePlan()" class="px-4 py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#0B0F17] text-xs font-bold">
+            Onayla ve Portalda Yayınla
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- BÖLÜM 3: GÖRÜNÜM 2 — HASTA & EBEVEYN PORTALI (İZOLASYONLU EBEVEYN GÖR.) -->
+  <!-- ======================================================================= -->
+  <div id="parentView" class="hidden min-h-screen flex flex-col">
+    <header class="bg-[#111827] border-b border-[#263244] px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-[#10B981]">
+          <i data-lucide="heart-handshake" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold text-white">Hasta &amp; Ebeveyn Takip Portalı</h1>
+          <p id="parentHeaderSub" class="text-xs text-slate-400">Yükleniyor...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="loadParentPortalData()"
+          class="px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs font-medium text-slate-200 inline-flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-[#38BDF8]"></i>
+          Yenile
+        </button>
+        <button type="button" onclick="logoutToAuth()"
+          class="px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-red-500/20 border border-[#263244] text-xs font-medium text-slate-200 inline-flex items-center gap-1.5">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          Çıkış / Rol Değiştir
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 lg:p-8 space-y-6">
+
+      <!-- 1. Çocuğun Güncel Durumu & Muayene Özeti -->
+      <div id="parentSummaryCard" class="bg-[#111827] border border-[#263244] rounded-2xl p-6">
+        <p class="text-xs text-slate-400">Hasta bilgileri yükleniyor...</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Sol Blok (7/12): Reçete Takvimi + Acil Uyarılar -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- 2. Etkileşimli Reçete & İlaç Takvimi -->
+          <div class="bg-[#111827] border border-[#263244] rounded-2xl p-6 space-y-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="pill" class="w-5 h-5 text-[#10B981]"></i>
+              <h2 class="text-base font-bold text-white">Doktor Onaylı Reçete &amp; İlaç Takvimi</h2>
+            </div>
+            <div id="parentCarePlanContainer" class="space-y-3 text-xs text-slate-400">Yükleniyor...</div>
+          </div>
+
+          <!-- 3. Ne Zaman Acil Servise Başvurmalısınız? + Evde Risk Bildirimi -->
+          <div class="bg-[#111827] border border-[#EF4444]/40 rounded-2xl p-6 space-y-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="siren" class="w-5 h-5 text-[#EF4444]"></i>
+              <h2 class="text-base font-bold text-white">Ne Zaman Acil Servise Başvurmalısınız?</h2>
+            </div>
+            <ul id="parentWarningSignsList" class="space-y-2 text-xs text-slate-300 list-disc pl-5"></ul>
+
+            <div class="pt-3 border-t border-[#263244] flex flex-wrap items-center justify-between gap-3">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="parentUrgentToggle" type="checkbox" class="w-4 h-4 accent-[#EF4444]" />
+                <span class="text-xs font-semibold text-[#EF4444]">Evde Acil Belirti Var (Doktor Ekranında Kırmızı Uyarı Yak)</span>
+              </label>
+              <button type="button" onclick="sendUrgentHomeFlag()"
+                class="px-3.5 py-1.5 rounded-lg bg-[#EF4444] hover:bg-red-500 text-white text-xs font-bold transition">
+                Acil Durumu Doktora Bildir
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sağ Blok (5/12): Ateş Günlüğü + Medya Gönderimi + Doktora Soru Sor -->
+        <div class="lg:col-span-5 space-y-6">
+
+          <!-- 4. Evde Ateş & Belirti Günlüğü -->
+          <div class="bg-[#111827] border border-[#263244] rounded-2xl p-5 space-y-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="thermometer" class="w-4 h-4 text-[#F59E0B]"></i>
+              <h2 class="text-sm font-bold text-white">Evde Ateş &amp; Durum Günlüğü</h2>
+            </div>
+            <form onsubmit="handleParentFeverLog(event)" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Ateş (°C)</label>
+                  <input id="parentTempInput" type="number" step="0.1" min="34" max="43" value="37.8" required
+                    class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm mono text-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Genel Durum</label>
+                  <select id="parentStatusInput" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-sm text-white">
+                    <option value="improving">İyileşiyor</option>
+                    <option value="same">Aynı</option>
+                    <option value="worsening">Kötüleşiyor</option>
+                  </select>
+                </div>
+              </div>
+              <input id="parentLogNoteInput" type="text" placeholder="Kısa gözlem notu (örn. su içti, öksürüğü azaldı)"
+                class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-xs text-white" />
+              <button type="submit" class="w-full py-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0F17] text-xs font-bold transition">
+                Ateş / Durum Kaydı Ekle
+              </button>
+            </form>
+
+            <div class="pt-3 border-t border-[#263244]">
+              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Son Evde Takip Kayıtları</p>
+              <div id="parentRecentLogsList" class="space-y-2 max-h-56 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <!-- 5. Muayene Öncesi / Evden Medya Gönderimi -->
+          <div class="bg-[#111827] border border-[#263244] rounded-2xl p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-[#38BDF8]"></i>
+              <h2 class="text-sm font-bold text-white">Doktora Ses / Fotoğraf / Röntgen Gönder</h2>
+            </div>
+            <form onsubmit="handleParentMediaUpload(event)" class="space-y-3">
+              <select id="parentMediaSubtype" class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-xs text-white">
+                <option value="clinical_photo">Döküntü / Boğaz Fotoğrafı (JPEG/PNG)</option>
+                <option value="radiology">Röntgen / MR Görüntüsü (JPEG/PNG)</option>
+                <option value="audio">Öksürük / Solunum Sesi (WAV/MP3)</option>
+              </select>
+              <input id="parentMediaFile" type="file" required accept=".wav,.mp3,audio/*,image/jpeg,image/png,image/webp"
+                class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#1F2937] file:text-[#38BDF8] file:font-semibold" />
+              <button type="submit" class="w-full py-2 rounded-lg bg-[#38BDF8] hover:bg-sky-400 text-[#0B0F17] text-xs font-bold transition">
+                Doktorun Ekranına Yükle
+              </button>
+            </form>
+          </div>
+
+          <!-- 6. Doktora Soru Sor & Yanıtlar -->
+          <div class="bg-[#111827] border border-[#263244] rounded-2xl p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="message-square-text" class="w-4 h-4 text-[#10B981]"></i>
+              <h2 class="text-sm font-bold text-white">Doktora Soru Sor</h2>
+            </div>
+            <form onsubmit="handleParentSendMessage(event)" class="space-y-2.5">
+              <textarea id="parentMessageInput" rows="2" required placeholder="Doktorunuza sormak istediğiniz soruyu yazın..."
+                class="w-full px-3 py-2 rounded-lg bg-[#0B0F17] border border-[#263244] text-xs text-white"></textarea>
+              <button type="submit" class="w-full py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#0B0F17] text-xs font-bold transition">
+                Mesajı Gönder
+              </button>
+            </form>
+            <div id="parentMessagesList" class="space-y-2 max-h-60 overflow-y-auto pt-2 border-t border-[#263244]"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/frontend/app.js"></script>
+</body>
+</html>

@@ -8,3 +8,7 @@ venv/
 
 # Yüklenen Geçici Multimodal Dosyalar
 uploads/
+*.db
+*.sqlite3
+chroma_db/
+.DS_Store

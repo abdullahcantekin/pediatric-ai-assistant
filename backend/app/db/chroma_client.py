@@ -11,9 +11,12 @@ os.makedirs(settings.CHROMA_PERSIST_DIR, exist_ok=True)
 
 chroma_client = chromadb.PersistentClient(path=settings.CHROMA_PERSIST_DIR)
 
-def get_guidelines_collection():
+COLLECTION_NAME = "pediatric_guidelines"
+
+
+def get_guidelines_collection(name: str = COLLECTION_NAME):
     return chroma_client.get_or_create_collection(
-        name="pediatric_clinical_guidelines",
+        name=name,
         metadata={"hnsw:space": "cosine"}
     )
 
