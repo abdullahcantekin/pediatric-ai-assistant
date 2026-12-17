@@ -28,6 +28,7 @@ const state = {
   activeConsultationId: null,
   selectedSymptoms: new Set(),
   lastCDSReport: null,
+  lastFhirBundle: null,
   activeCDSTab: 'diff',
   parentPortalData: null,
 };
@@ -425,7 +426,10 @@ async function selectPatient(patientId) {
       resetCDSPanels();
     }
 
-    await loadDoctorParentTrackingTab(patientId);
+    await Promise.all([
+      loadDoctorParentTrackingTab(patientId),
+      loadGrowthAndVaccineTab(patientId),
+    ]);
     recalcLivePews();
     loadPatientsList();
   } catch (err) {
@@ -777,6 +781,54 @@ function resetMultimodalSlots() {
   document.getElementById('slotAudioResult').textContent = 'Henüz ses kaydı analiz edilmedi.';
   document.getElementById('slotPhotoResult').textContent = 'Henüz klinik fotoğraf analiz edilmedi.';
   document.getElementById('slotRadiologyResult').textContent = 'Henüz radyoloji görüntüsü analiz edilmedi.';
+  const xaiCard = document.getElementById('xaiPreviewCard');
+  if (xaiCard) xaiCard.classList.add('hidden');
+}
+
+function renderXAIPreview(imgFinding) {
+  const card = document.getElementById('xaiPreviewCard');
+  if (!card) return;
+  if (!imgFinding || !imgFinding.heatmap_base64) {
+    card.classList.add('hidden');
+    return;
+  }
+
+  document.getElementById('xaiHeatmapImg').src = imgFinding.heatmap_base64;
+  const inf = imgFinding.inference_info || {};
+  const engineLabel = inf.inference_engine === 'onnx_runtime' ? 'ONNX Runtime' : 'Hybrid Signal Fallback';
+  document.getElementById('xaiEngineBadge').textContent = `${engineLabel}${inf.model_file ? ` · ${inf.model_file}` : ''}`;
+
+  const regions = imgFinding.focus_regions || [];
+  document.getElementById('xaiFocusRegions').innerHTML =
+    regions.length > 0
+      ? regions.map((r) => `<li>${escapeHtml(r)}</li>`).join('')
+      : '<li>Odak bölgesi bilgisi yok.</li>';
+
+  const probs = inf.probabilities || {};
+  const pPneumo = Math.round((probs.pneumonia_prob || 0) * 100);
+  const pCroup = Math.round((probs.croup_stridor_prob || 0) * 100);
+  const pNorm = Math.round((probs.normal_prob || 0) * 100);
+
+  document.getElementById('xaiProbabilitiesWrap').innerHTML = `
+    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">AI Patoloji Olasılık Profili</p>
+    <div class="grid grid-cols-3 gap-1.5 text-[10px] mono">
+      <div class="p-1.5 rounded bg-[#111827] border border-[#263244] text-center">
+        <div class="text-slate-400">Pnömoni</div>
+        <div class="font-bold text-[#EF4444]">%${pPneumo}</div>
+      </div>
+      <div class="p-1.5 rounded bg-[#111827] border border-[#263244] text-center">
+        <div class="text-slate-400">Krup/Str.</div>
+        <div class="font-bold text-[#F59E0B]">%${pCroup}</div>
+      </div>
+      <div class="p-1.5 rounded bg-[#111827] border border-[#263244] text-center">
+        <div class="text-slate-400">Normal</div>
+        <div class="font-bold text-[#10B981]">%${pNorm}</div>
+      </div>
+    </div>
+  `;
+
+  card.classList.remove('hidden');
+  refreshIcons();
 }
 
 function renderMultimodalResults(data) {
@@ -810,6 +862,12 @@ function renderMultimodalResults(data) {
       <div class="text-purple-300 font-medium mono">${escapeHtml(r.filename)} · Yoğunluk: ${rm.mean_density ?? '—'} · Opasite: %${rm.opacity_area_percent ?? 0} (${escapeHtml(rm.dominant_region || '')})</div>
       <div class="text-slate-300 mt-0.5">${escapeHtml(r.clinical_note)}</div>
     `;
+  }
+
+  // En son analiz edilen radyoloji (öncelikli) veya klinik fotoğraf için XAI ısı haritasını göster
+  const latestWithHeatmap = [...(rads.length > 0 ? rads : photos)].reverse().find((x) => x.heatmap_base64);
+  if (latestWithHeatmap) {
+    renderXAIPreview(latestWithHeatmap);
   }
 }
 
@@ -880,14 +938,15 @@ async function runMultimodalAnalysis() {
 
 function switchCDSTab(tabKey) {
   state.activeCDSTab = tabKey;
-  ['diff', 'dosage', 'soap', 'parent'].forEach((k) => {
-    document.getElementById(`cdsTab-${k}`).classList.toggle('hidden', k !== tabKey);
+  ['diff', 'dosage', 'soap', 'growth', 'parent'].forEach((k) => {
+    const el = document.getElementById(`cdsTab-${k}`);
+    if (el) el.classList.toggle('hidden', k !== tabKey);
   });
   document.querySelectorAll('.cds-tab-btn').forEach((btn) => {
     const active = btn.dataset.cdsTab === tabKey;
     btn.className = active
-      ? 'cds-tab-btn px-3 py-3 text-xs font-semibold text-[#38BDF8] border-b-2 border-[#38BDF8] bg-[#111827]'
-      : 'cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent';
+      ? 'cds-tab-btn px-2.5 py-3 text-xs font-semibold text-[#38BDF8] border-b-2 border-[#38BDF8] bg-[#111827]'
+      : 'cds-tab-btn px-2.5 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent';
   });
 }
 
@@ -1264,6 +1323,142 @@ async function sendDoctorReply(messageId) {
     showToast(`Yanıt gönderilemedi: ${err.message}`, 'error');
   } finally {
     hideLoader();
+  }
+}
+
+/* ------------------------- HL7 FHIR R4 & Büyüme/Aşı Modülü --------------- */
+
+async function openFhirExportModal() {
+  if (!state.selectedPatient) {
+    showToast('FHIR dışa aktarımı için önce bir hasta seçiniz.', 'warning');
+    return;
+  }
+  showLoader('HL7 FHIR R4 Bundle oluşturuluyor...');
+  try {
+    const bundle = await apiFetch(`/fhir/patients/${state.selectedPatient.id}/bundle`);
+    state.lastFhirBundle = bundle;
+    document.getElementById('fhirJsonPre').textContent = JSON.stringify(bundle, null, 2);
+    document.getElementById('fhirExportModal').classList.remove('hidden');
+    refreshIcons();
+  } catch (err) {
+    showToast(`FHIR dışa aktarım hatası: ${err.message}`, 'error');
+  } finally {
+    hideLoader();
+  }
+}
+
+function closeFhirExportModal() {
+  document.getElementById('fhirExportModal').classList.add('hidden');
+}
+
+async function copyFhirJson() {
+  if (!state.lastFhirBundle) return;
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(state.lastFhirBundle, null, 2));
+    showToast('HL7 FHIR R4 JSON panoya kopyalandı.', 'success');
+  } catch {
+    showToast('Panoya kopyalama engellendi.', 'warning');
+  }
+}
+
+function downloadFhirJson() {
+  if (!state.lastFhirBundle) return;
+  const pid = state.selectedPatient ? state.selectedPatient.id : 'patient';
+  const blob = new Blob([JSON.stringify(state.lastFhirBundle, null, 2)], { type: 'application/fhir+json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `pediatric-fhir-r4-patient-${pid}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('HL7 FHIR R4 .json dosyası indirildi.', 'success');
+}
+
+async function loadGrowthAndVaccineTab(patientId) {
+  const wrap = document.getElementById('cdsTab-growth');
+  if (!wrap) return;
+  try {
+    const g = await apiFetch(`/growth/patients/${patientId}/summary`);
+    const pct = g.percentiles || {};
+    const m = g.measurements || {};
+    const vac = g.vaccines || {};
+
+    const wRisk = (pct.weight_percentile_short === '<3' || pct.weight_percentile_short === '>97');
+    const hRisk = (pct.height_percentile_short === '<3');
+
+    const dueHtml = (vac.due_now || [])
+      .map(
+        (v) => `
+        <div class="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-amber-200">${escapeHtml(v.name)}</span>
+            <p class="text-[11px] text-amber-100/80">${escapeHtml(v.notes)}</p>
+          </div>
+          <span class="mono text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 shrink-0">${v.due_month}. ay</span>
+        </div>
+      `
+      )
+      .join('');
+
+    const upcomingHtml = (vac.upcoming || [])
+      .map(
+        (v) => `
+        <div class="p-2.5 rounded-lg bg-[#0B0F17] border border-[#263244] text-xs flex items-center justify-between gap-2">
+          <div>
+            <span class="font-semibold text-white">${escapeHtml(v.name)}</span>
+            <p class="text-[11px] text-slate-400">${escapeHtml(v.notes)}</p>
+          </div>
+          <span class="mono text-[10px] px-2 py-0.5 rounded bg-[#1F2937] text-[#38BDF8] shrink-0">${v.due_month}. ay</span>
+        </div>
+      `
+      )
+      .join('');
+
+    const completedHtml = (vac.completed_expected || [])
+      .map(
+        (v) => `<span class="px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] mono">✓ ${escapeHtml(v.code)} (${v.due_month}. ay)</span>`
+      )
+      .join('');
+
+    wrap.innerHTML = `
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-xl bg-[#0B0F17] border ${wRisk ? 'border-[#EF4444]/60' : 'border-[#263244]'}">
+            <p class="text-[11px] uppercase text-slate-400 font-semibold">Yaşa Göre Ağırlık (WHO / Neyzi)</p>
+            <p class="text-lg font-bold mono text-white mt-1">${m.weight_kg ? `${m.weight_kg} kg` : 'Ölçüm yok'} <span class="text-xs font-normal text-slate-400">(P50: ${pct.weight_reference_p50_kg} kg)</span></p>
+            <p class="text-xs font-semibold mt-1 ${wRisk ? 'text-[#EF4444]' : 'text-[#10B981]'}">${escapeHtml(pct.weight_percentile_band)}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-[#0B0F17] border ${hRisk ? 'border-[#F59E0B]/60' : 'border-[#263244]'}">
+            <p class="text-[11px] uppercase text-slate-400 font-semibold">Yaşa Göre Boy (WHO / Neyzi)</p>
+            <p class="text-lg font-bold mono text-white mt-1">${m.height_cm ? `${m.height_cm} cm` : 'Ölçüm yok'} <span class="text-xs font-normal text-slate-400">(P50: ${pct.height_reference_p50_cm} cm)</span></p>
+            <p class="text-xs font-semibold mt-1 ${hRisk ? 'text-[#F59E0B]' : 'text-[#10B981]'}">${escapeHtml(pct.height_percentile_band)}</p>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-100">
+          <strong>Gelişim Değerlendirmesi${m.bmi ? ` (VKİ: ${m.bmi})` : ''}:</strong> ${escapeHtml(g.growth_alert)}
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Bu Dönem Kontrol / Yapılması Gereken Aşılar</h4>
+          ${dueHtml || '<p class="text-xs text-slate-400">Bu ay için acil aşı dozu görünmüyor.</p>'}
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Yaklaşan Aşılar (T.C. Sağlık Bakanlığı Takvimi)</h4>
+          <div class="space-y-1.5">${upcomingHtml || '<p class="text-xs text-slate-400">Yaklaşan rutin pediatrik aşı bulunmuyor.</p>'}</div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-[#263244]">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Tamamlanmış Olması Beklenen Aşılar (Karttan Doğrulayın)</h4>
+          <div class="flex flex-wrap gap-1.5">${completedHtml || '<span class="text-xs text-slate-400">—</span>'}</div>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    wrap.innerHTML = `<p class="text-xs text-red-400">Büyüme ve aşı verisi alınamadı: ${escapeHtml(err.message)}</p>`;
   }
 }
 

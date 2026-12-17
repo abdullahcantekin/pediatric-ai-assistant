@@ -281,6 +281,12 @@
             <span id="sbPewsTrend" class="text-slate-400"></span>
           </div>
 
+          <button type="button" onclick="openFhirExportModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#38BDF8]/40 text-[#38BDF8] text-xs font-semibold transition">
+            <i data-lucide="file-json" class="w-3.5 h-3.5"></i>
+            HL7 FHIR R4 Dışa Aktar
+          </button>
+
           <button type="button" onclick="startNewConsultationForSelected()"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/50 text-[#10B981] text-xs font-semibold transition">
             <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
@@ -473,6 +479,29 @@
               <div id="slotRadiologyResult" class="mt-2 text-[11px] text-slate-400">Henüz radyoloji görüntüsü analiz edilmedi.</div>
             </div>
           </div>
+
+          <!-- XAI Grad-CAM Isı Haritası Önizleme Kutusu -->
+          <div id="xaiPreviewCard" class="hidden p-3.5 rounded-xl bg-[#0B0F17] border border-[#38BDF8]/40 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="flame" class="w-4 h-4 text-[#F59E0B]"></i>
+                <span class="text-xs font-bold text-white">XAI Isı Haritası (Grad-CAM Overlay)</span>
+              </div>
+              <span id="xaiEngineBadge" class="mono text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-[#38BDF8]"></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+              <div class="sm:col-span-5">
+                <img id="xaiHeatmapImg" src="" alt="XAI Isı Haritası" class="w-full rounded-lg border border-[#263244] object-cover max-h-48 bg-black" />
+              </div>
+              <div class="sm:col-span-7 space-y-2">
+                <div>
+                  <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Odaklanılan Bölgeler</p>
+                  <ul id="xaiFocusRegions" class="mt-1 space-y-1 text-[11px] text-amber-200 list-disc pl-4"></ul>
+                </div>
+                <div id="xaiProbabilitiesWrap" class="pt-1.5 border-t border-[#263244] space-y-1"></div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Ana Aksiyon Butonu -->
@@ -508,24 +537,28 @@
           </div>
         </div>
 
-        <!-- 4 Temiz Sekme -->
+        <!-- 5 Temiz Sekme -->
         <div class="bg-[#111827] border border-[#263244] rounded-xl overflow-hidden">
-          <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-[#263244] bg-[#0B0F17]/60">
+          <div class="grid grid-cols-2 sm:grid-cols-5 border-b border-[#263244] bg-[#0B0F17]/60">
             <button type="button" data-cds-tab="diff" onclick="switchCDSTab('diff')"
-              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-[#38BDF8] border-b-2 border-[#38BDF8] bg-[#111827]">
-              Karar &amp; Ayırıcı Tanı
+              class="cds-tab-btn px-2.5 py-3 text-xs font-semibold text-[#38BDF8] border-b-2 border-[#38BDF8] bg-[#111827]">
+              Karar &amp; Tanı
             </button>
             <button type="button" data-cds-tab="dosage" onclick="switchCDSTab('dosage')"
-              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
-              İlaç &amp; Dozaj (Neo4j)
+              class="cds-tab-btn px-2.5 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              İlaç &amp; Dozaj
             </button>
             <button type="button" data-cds-tab="soap" onclick="switchCDSTab('soap')"
-              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
-              Kılavuzlar &amp; SOAP
+              class="cds-tab-btn px-2.5 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              Kılavuz &amp; SOAP
+            </button>
+            <button type="button" data-cds-tab="growth" onclick="switchCDSTab('growth')"
+              class="cds-tab-btn px-2.5 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              Büyüme &amp; Aşı
             </button>
             <button type="button" data-cds-tab="parent" onclick="switchCDSTab('parent')"
-              class="cds-tab-btn px-3 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
-              Ebeveyn Takip &amp; Mesajlar
+              class="cds-tab-btn px-2.5 py-3 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">
+              Ebeveyn &amp; Mesaj
             </button>
           </div>
 
@@ -545,7 +578,12 @@
               <p class="text-xs text-slate-400">Henüz kılavuz referansı ve SOAP notu oluşturulmadı.</p>
             </div>
 
-            <!-- Sekme 4: Ebeveyn Takip & Mesajlar -->
+            <!-- Sekme 4: Büyüme & Aşı -->
+            <div id="cdsTab-growth" class="hidden space-y-4">
+              <p class="text-xs text-slate-400">Hasta seçildiğinde WHO/Neyzi büyüme persentilleri ve T.C. Sağlık Bakanlığı aşı takvimi burada gösterilir.</p>
+            </div>
+
+            <!-- Sekme 5: Ebeveyn Takip & Mesajlar -->
             <div id="cdsTab-parent" class="hidden space-y-4">
               <p class="text-xs text-slate-400">Hasta seçildiğinde ebeveynin evde takip kayıtları ve soruları burada listelenir.</p>
             </div>
@@ -671,6 +709,35 @@
           <button type="button" onclick="closeApprovePlanModal()" class="px-4 py-2 rounded-lg bg-[#1F2937] text-xs font-medium text-slate-300">İptal</button>
           <button type="button" onclick="submitApproveCarePlan()" class="px-4 py-2 rounded-lg bg-[#10B981] hover:bg-emerald-400 text-[#0B0F17] text-xs font-bold">
             Onayla ve Portalda Yayınla
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HL7 FHIR R4 Dışa Aktarım Modalı -->
+    <div id="fhirExportModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-[#111827] border border-[#263244] rounded-2xl w-full max-w-3xl p-6 shadow-2xl flex flex-col max-h-[85vh]">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="file-json" class="w-5 h-5 text-[#38BDF8]"></i>
+            <h3 class="text-base font-bold text-white">HL7 FHIR R4 Bundle Dışa Aktarımı (HBYS)</h3>
+          </div>
+          <button type="button" onclick="closeFhirExportModal()" class="text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 mb-3">
+          Patient, Observation (LOINC vital/PEWS/kilo/boy) ve MedicationRequest kaynaklarını içeren uluslararası HL7 FHIR R4 JSON paketi:
+        </p>
+        <pre id="fhirJsonPre" class="flex-1 overflow-auto p-3.5 rounded-xl bg-[#0B0F17] border border-[#263244] text-[11px] mono text-sky-200 whitespace-pre-wrap"></pre>
+        <div class="mt-4 flex flex-wrap justify-end gap-2">
+          <button type="button" onclick="copyFhirJson()" class="px-3.5 py-2 rounded-lg bg-[#1F2937] hover:bg-slate-700 border border-[#263244] text-xs font-semibold text-white inline-flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-[#38BDF8]"></i>
+            JSON Kopyala
+          </button>
+          <button type="button" onclick="downloadFhirJson()" class="px-3.5 py-2 rounded-lg bg-[#38BDF8] hover:bg-sky-400 text-[#0B0F17] text-xs font-bold inline-flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            .json İndir
           </button>
         </div>
       </div>

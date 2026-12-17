@@ -17,6 +17,18 @@ class AudioFeatureMetrics(BaseModel):
     )
 
 
+class InferenceProbabilities(BaseModel):
+    pneumonia_prob: float
+    croup_stridor_prob: float
+    normal_prob: float
+
+
+class InferenceInfo(BaseModel):
+    inference_engine: str = Field(..., description="'onnx_runtime' veya 'hybrid_signal_fallback'")
+    model_file: str
+    probabilities: InferenceProbabilities
+
+
 class AudioAnalysisResult(BaseModel):
     filename: str
     file_path: str
@@ -27,6 +39,7 @@ class AudioAnalysisResult(BaseModel):
     possible_patterns: List[str] = Field(default_factory=list)
     signal_quality: str
     clinical_note: str
+    inference_info: Optional[InferenceInfo] = None
 
 
 class ImageFeatureMetrics(BaseModel):
@@ -69,6 +82,9 @@ class ImageAnalysisResult(BaseModel):
     possible_patterns: List[str] = Field(default_factory=list)
     clinical_note: str
     vision_llm: VisionLLMOutput
+    heatmap_base64: Optional[str] = Field(default=None, description="XAI Grad-CAM ısı haritası (data:image/png;base64,...)")
+    focus_regions: List[str] = Field(default_factory=list, description="XAI odak bölgeleri")
+    inference_info: Optional[InferenceInfo] = None
 
 
 class MultimodalAnalyzeResponse(BaseModel):

@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import patients, consultations, multimodal, triage, knowledge, decision_support, demo, patient_portal, auth
+from app.api.v1.endpoints import patients, consultations, multimodal, triage, knowledge, decision_support, demo, patient_portal, auth, fhir, growth
 from app.db.chroma_client import get_guidelines_collection
 
 api_router = APIRouter()
@@ -25,3 +25,5 @@ api_router.include_router(decision_support.router, prefix="/cds", tags=["Klinik 
 api_router.include_router(demo.router, prefix="/demo", tags=["Demo & Örnek Vakalar"])
 api_router.include_router(patient_portal.router, prefix="/patient-portal", tags=["Hasta / Ebeveyn Portalı"])
 api_router.include_router(auth.router, prefix="/auth", tags=["Kimlik Doğrulama (RBAC Auth)"])
+api_router.include_router(fhir.router, prefix="/fhir", tags=["HL7 FHIR R4 (HBYS Entegrasyonu)"])
+api_router.include_router(growth.router, prefix="/growth", tags=["Büyüme Eğrisi & Aşı Takvimi"])

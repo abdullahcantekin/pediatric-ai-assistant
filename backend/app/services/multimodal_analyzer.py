@@ -14,6 +14,9 @@ from PIL import Image
 from scipy.fft import rfft, rfftfreq
 from scipy.io import wavfile
 
+from app.services.onnx_inference import run_audio_inference, run_image_inference
+from app.services.xai_service import generate_xai_heatmap
+
 logger = logging.getLogger(__name__)
 
 # Varsayılan yükleme dizinleri (multimodal.py ile uyumlu)
@@ -582,7 +585,14 @@ class MultimodalAnalyzerService:
         return audio_files, image_files
 
     async def analyze_audio_file(self, file_path: Path) -> Dict[str, Any]:
-        return await asyncio.to_thread(_analyze_audio_sync, file_path)
+        res = await asyncio.to_thread(_analyze_audio_sync, file_path)
+        res["inference_info"] = await asyncio.to_thread(
+            run_audio_inference,
+            file_path,
+            res.get("metrics") or {},
+            res.get("acoustic_profile") or "",
+        )
+        return res
 
     async def analyze_image_file(
         self,
@@ -593,6 +603,24 @@ class MultimodalAnalyzerService:
         cv_result = await asyncio.to_thread(_analyze_image_sync, file_path, modality_subtype)
         vision_llm_result = await self.vision_provider.analyze_image(file_path, clinical_context)
         cv_result["vision_llm"] = vision_llm_result
+
+        resolved_subtype = cv_result.get("modality_subtype", "clinical_photo")
+        try:
+            xai_data = await asyncio.to_thread(generate_xai_heatmap, file_path, resolved_subtype)
+            cv_result["heatmap_base64"] = xai_data["heatmap_base64"]
+            cv_result["focus_regions"] = xai_data["focus_regions"]
+        except Exception as exc:
+            logger.warning("XAI ısı haritası üretilemedi (%s): %s", file_path.name, exc)
+            cv_result["heatmap_base64"] = None
+            cv_result["focus_regions"] = []
+
+        cv_result["inference_info"] = await asyncio.to_thread(
+            run_image_inference,
+            file_path,
+            resolved_subtype,
+            cv_result.get("metrics") or {},
+            cv_result.get("radiology_metrics"),
+        )
         return cv_result
 
     async def analyze_consultation_media(
